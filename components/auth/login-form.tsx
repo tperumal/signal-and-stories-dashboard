@@ -20,7 +20,7 @@ export function LoginForm() {
 
     try {
       await signInWithEmailAndPassword(getFirebaseAuth(), email, password);
-      router.push("/housing");
+      router.push("/check");
     } catch (err) {
       const message = (err as { code?: string }).code;
       switch (message) {
@@ -41,7 +41,7 @@ export function LoginForm() {
   return (
     <div className="auth-card">
       <h1 className="auth-title">Sign in</h1>
-      <p className="auth-subtitle">Signal & Stories Dashboard</p>
+      <p className="auth-subtitle">Checking stories is invite only for now. Everything else is open.</p>
       <form className="auth-form" onSubmit={handleSubmit}>
         <div>
           <label className="auth-label" htmlFor="email">
@@ -75,9 +75,6 @@ export function LoginForm() {
         </button>
         <div className="auth-link">
           <Link href="/reset-password">Forgot password?</Link>
-        </div>
-        <div className="auth-link">
-          Don&apos;t have an account? <Link href="/signup">Sign up</Link>
         </div>
       </form>
     </div>
