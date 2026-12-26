@@ -1,9 +1,9 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { chartFor, SIGNAL_IDS } from "./charts";
-import { isRecord, latest, pct, recent, sharedYear, yearBefore, yearlyChange } from "./facts";
-import { billions, day, dollars, monthYear, percent, quarter, upDown, wholeDollars } from "./format";
+import { chartFor, payChart, SIGNAL_IDS } from "./charts";
+import { isRecord, latest, monthlyMoves, pct, recent, sharedYear, yearBefore, yearlyChange } from "./facts";
+import { billions, day, dollars, jobs, monthYear, people, percent, quarter, rate, upDown } from "./format";
 import { SERIES, type Data, type SeriesKey } from "./series";
 import type { Take } from "./stories";
 
@@ -18,7 +18,7 @@ const Answer = z.object({
   trick: z.string().describe("The framing to watch for, one or two short sentences."),
   phrase: z.string().describe("Two to four words from the story worth noticing next time."),
   ask: z.string().describe("The question to ask next time, starting with 'Ask'."),
-  signal: z.enum(SIGNAL_IDS).describe("The chart that best tests the story."),
+  chart: z.enum([...SIGNAL_IDS, "pay"]).describe("The chart that best tests the story."),
 });
 
 export type CheckResult = { covered: true; take: Take } | { covered: false; why: string };
@@ -26,9 +26,10 @@ export type CheckResult = { covered: true; take: Take } | { covered: false; why:
 // The only numbers the answer may use, worked out here rather than by the model.
 export function factSheet(d: Data): string {
   const show: Record<SeriesKey, (n: number) => string> = {
-    cpi: (n) => n.toFixed(1), pay: dollars, unemployment: percent, participation: percent, gas: dollars, homes: wholeDollars, spending: billions,
+    payrolls: (n) => people(n * 1000), unemployment: percent, participation: percent, pay: dollars, claims: people, cpi: (n) => n.toFixed(1), pce: (n) => n.toFixed(1),
+    gas: dollars, spending: billions, gdp: percent, rateLow: rate, rateHigh: rate,
   };
-  const when: Partial<Record<SeriesKey, (s: string) => string>> = { gas: day, homes: quarter };
+  const when: Partial<Record<SeriesKey, (s: string) => string>> = { gas: day, claims: day, gdp: quarter, rateLow: day, rateHigh: day };
   const lines = (Object.keys(SERIES) as SeriesKey[]).map((key) => {
     const points = d[key];
     const now = latest(points);
@@ -36,7 +37,7 @@ export function factSheet(d: Data): string {
     const year = yearBefore(points, now.date);
     const f = show[key];
     const at = when[key] ?? monthYear;
-    const inPoints = key === "unemployment" || key === "participation";
+    const inPoints = ["unemployment", "participation", "gdp", "rateLow", "rateHigh"].includes(key);
     const high = recent(points, 1).reduce((a, b) => (b.value > a.value ? b : a));
     const parts = [
       `latest ${f(now.value)} (${at(now.date)})`,
@@ -53,8 +54,10 @@ export function factSheet(d: Data): string {
   const spend = sharedYear(d.spending, d.cpi);
   const cpiBefore = yearBefore(d.cpi, latest(d.cpi).date);
   const inflationBefore = cpiBefore && yearlyChange(d.cpi, cpiBefore.date);
+  const moves = monthlyMoves(d.payrolls).filter((m) => m.value !== null);
   return [
     ...lines,
+    `- Jobs added or lost each month: ${moves.slice(-4).map((m) => `${jobs(m.value!)} (${monthYear(m.date)})`).join("; ")}.`,
     `- Hourly pay after inflation: ${upDown(pay.real)} over the year to ${monthYear(pay.date)}.`,
     `- Retail spending after inflation: ${upDown(spend.real)} over the year to ${monthYear(spend.date)}.`,
     ...(inflationBefore === undefined ? [] : [`- Yearly inflation a year ago: ${percent(inflationBefore)}.`]),
@@ -94,13 +97,13 @@ export async function checkStory(story: string, d: Data, client = new Anthropic(
     });
     const answer = response.stop_reason === "end_turn" ? response.parsed_output : null;
     if (!answer) throw new Error(`No usable answer: ${response.stop_reason}`);
-    const { covered, verdict, lead, isTrue, missing, trick, phrase, ask, signal } = answer;
+    const { covered, verdict, lead, isTrue, missing, trick, phrase, ask, chart } = answer;
     const invented = madeUp([lead, isTrue, missing, trick, ask].join(" "), facts, story);
     if (invented.length === 0) {
       if (!covered) return { covered: false, why: lead };
       return {
         covered: true,
-        take: { headline: story, verdict, short: lead, lead, isTrue, missing, trick, ask: { when: phrase, what: ask }, signal, chart: chartFor(signal, d) },
+        take: { headline: story, verdict, short: lead, lead, isTrue, missing, trick, ask: { when: phrase, what: ask }, signal: chart === "pay" ? "jobs" : chart, chart: chart === "pay" ? payChart(d) : chartFor(chart, d) },
       };
     }
     warning = `\n\nAn earlier answer used numbers that aren't in the facts: ${invented.join(", ")}. Use only numbers written in the facts.`;

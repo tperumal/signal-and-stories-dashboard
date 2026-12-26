@@ -2,11 +2,11 @@ import type { NextConfig } from "next";
 
 // Addresses from the first version, so old links still land somewhere useful.
 const moved: Record<string, string> = {
-  "/housing": "/signals/homes",
+  "/housing": "/",
   "/labor": "/signals/jobs",
   "/inflation": "/signals/prices",
   "/consumer": "/signals/spending",
-  "/gdp": "/",
+  "/gdp": "/signals/growth",
   "/signup": "/login",
 };
 

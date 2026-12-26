@@ -11,13 +11,13 @@ export default function About() {
       <h2>Where the numbers come from</h2>
       <p>
         Every number comes from <a href="https://fred.stlouisfed.org/">FRED</a>, the Federal Reserve Bank of St. Louis’s database. The original
-        sources are the Bureau of Labor Statistics, the Census Bureau, the Department of Housing and Urban Development, and the Energy Information
-        Administration. The app looks for new numbers every hour.
+        sources are the Bureau of Labor Statistics, the Bureau of Economic Analysis, the Labor Department, the Census Bureau, the Energy
+        Information Administration and the Federal Reserve. Release dates come from their published calendars and can change. The app looks for new numbers every hour.
       </p>
       <p>This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.</p>
       <h2>How stories are checked</h2>
       <p>
-        The headlines on the home page are common ones, not quotes from an outlet. Their verdicts are worked out from the data with fixed rules. When
+        The tested headlines are common ones, not quotes from an outlet. Their verdicts are worked out from the data with fixed rules. When
         you check your own story, AI writes the answer, using only numbers taken from the data. It can still get things wrong.
       </p>
       <h2>Privacy</h2>

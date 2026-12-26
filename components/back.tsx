@@ -6,7 +6,7 @@ export function Back() {
       <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M12 4 6 10l6 6" />
       </svg>
-      Home
+      This week
     </Link>
   );
 }

@@ -10,7 +10,7 @@ export function VerdictPill({ verdict }: { verdict: Verdict }) {
 export function StoryView({ take }: { take: Take }) {
   return (
     <>
-      <header className="top blue">
+      <header className="top">
         <div className="narrow">
           <Back />
           <h1 className={take.headline.length > 90 ? "long" : undefined}>{take.headline}</h1>
@@ -35,7 +35,7 @@ export function StoryView({ take }: { take: Take }) {
             <h2>The trick to spot</h2>
             <p>{take.trick}</p>
           </section>
-          <section className="step green">
+          <section className="step last">
             <h2>Next time you read “{take.ask.when}”</h2>
             <p>{take.ask.what}</p>
           </section>

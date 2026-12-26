@@ -39,13 +39,19 @@ async function fromApi(key: string): Promise<Data> {
 
 // FRED's public download needs no key, so previews and local runs work without setup.
 // Series that come out equally often can share one request.
-const FILES: SeriesKey[][] = [["cpi", "pay", "unemployment", "participation", "spending"], ["gas"], ["homes"]];
+const FILES: SeriesKey[][] = [
+  ["payrolls", "unemployment", "participation", "pay", "cpi", "pce", "spending"],
+  ["claims"],
+  ["gas"],
+  ["gdp"],
+  ["rateLow", "rateHigh"],
+];
 
 async function fromDownload(): Promise<Data> {
   const data: Partial<Data> = {};
   for (const keys of FILES) {
     const ids = keys.map((k) => SERIES[k].fred).join(",");
-    const res = await get(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${ids}`, ids);
+    const res = await get(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${ids}&cosd=${START}`, ids);
     const rows = (await res.text()).trim().split(/\r?\n/).map((r) => r.split(","));
     const header = rows.shift()!;
     for (const k of keys) {

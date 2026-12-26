@@ -1,59 +1,63 @@
-import { recent, withGaps, yearlyChanges, latest, sharedYear, type Reading } from "./facts";
-import { monthYear, percent, units, upDown, type Unit } from "./format";
+import { latest, monthlyMoves, recent, sharedYear, withGaps, yearlyChanges, type Reading } from "./facts";
+import { percent, units, upDown, type Unit } from "./format";
 import type { Data, Point } from "./series";
 
 export type Line = { name: string; value: string; points: Reading[] };
-export type ChartSpec = { title: string; note: string; unit: Unit; lines: Line[] };
+export type ChartSpec = { title: string; note: string; unit: Unit; lines: Line[]; bars?: boolean; weekly?: boolean; quarterly?: boolean };
 
-export const SIGNAL_IDS = ["prices", "pay", "jobs", "gas", "homes", "spending"] as const;
+// The reports the app teaches. Release dates are in calendar.ts.
+export const SIGNAL_IDS = ["jobs", "claims", "prices", "pce", "gas", "spending", "rates", "growth"] as const;
 export type SignalId = (typeof SIGNAL_IDS)[number];
 
-const one = (name: string, unit: Unit, all: Point[], points: Reading[]): Line[] => [{ name, value: units[unit](latest(all).value), points }];
+const one = (name: string, unit: Unit, points: Reading[]): Line[] => [{ name, value: units[unit](points.findLast((p) => p.value !== null)!.value!), points }];
+const GAP = " A gap means a month was never published.";
+const gapNote = (lines: Line[]) => (lines.some((l) => l.points.slice(1, -1).some((p) => p.value === null)) ? GAP : "");
 
 function versusPrices(name: string, series: Point[], cpi: Point[]): Omit<ChartSpec, "title"> {
   const year = sharedYear(series, cpi);
-  const from = yearlyChanges(cpi);
-  const prices = new Map(from.map((r) => [r.date, r.value]));
+  const prices = new Map(yearlyChanges(cpi).map((r) => [r.date, r.value]));
   const own = recent(yearlyChanges(series), 3);
   const lines = [
     { name, value: upDown(year.a), points: own },
     { name: "Prices", value: upDown(year.b), points: own.map((r) => ({ date: r.date, value: prices.get(r.date) ?? null })) },
   ];
-  const gap = lines[1].points.some((p, i, all) => p.value === null && i > 0 && i < all.length - 1);
-  return { unit: "percent", lines, note: `Change from a year earlier.${gap ? " A gap means a month’s price report is missing." : ""}` };
+  return { unit: "percent", lines, note: `Change from a year earlier.${gapNote(lines)}` };
 }
+
+export function payChart(d: Data): ChartSpec {
+  const y = sharedYear(d.pay, d.cpi);
+  return { title: y.real < 0 ? "Prices are growing faster than pay" : "Pay is growing faster than prices", ...versusPrices("Hourly pay", d.pay, d.cpi) };
+}
+
+// The Fed's rate is a daily series that changes a few times a year. One point a month is plenty.
+const monthEnds = (points: Point[]) => points.filter((p, i) => points[i + 1]?.date.slice(0, 7) !== p.date.slice(0, 7));
 
 export function chartFor(id: SignalId, d: Data): ChartSpec {
   switch (id) {
+    case "jobs":
+      return { title: "Jobs added or lost each month", note: "The latest months get revised.", unit: "jobs", bars: true, lines: one("Jobs", "jobs", monthlyMoves(d.payrolls).slice(-13)) };
+    case "claims":
+      return { title: "People filing for unemployment", note: "New claims each week, adjusted for the time of year.", unit: "people", weekly: true, lines: one("Claims", "people", recent(d.claims, 2)) };
     case "prices": {
-      const changes = recent(yearlyChanges(d.cpi), 6);
-      const last = changes.findLast((r) => r.value !== null)!;
-      return {
-        title: "How fast prices are rising",
-        note: `Change from a year earlier, through ${monthYear(last.date)}. When this line falls, prices are still going up, only more slowly.`,
-        unit: "percent",
-        lines: [{ name: "Prices", value: upDown(last.value!), points: changes }],
-      };
+      const lines = one("Prices", "percent", recent(yearlyChanges(d.cpi), 6));
+      return { title: "How fast prices are rising", note: `Change from a year earlier. When this line falls, prices can still be going up, only more slowly.${gapNote(lines)}`, unit: "percent", lines };
     }
-    case "pay": {
-      const y = sharedYear(d.pay, d.cpi);
-      return { title: y.real < 0 ? "Prices are growing faster than pay" : "Pay is growing faster than prices", ...versusPrices("Hourly pay", d.pay, d.cpi) };
+    case "pce": {
+      const own = recent(yearlyChanges(d.pce), 3);
+      const cpi = new Map(yearlyChanges(d.cpi).map((r) => [r.date, r.value]));
+      const lines = [...one("Fed’s version", "percent", own), ...one("Usual version", "percent", own.map((r) => ({ date: r.date, value: cpi.get(r.date) ?? null })))];
+      return { title: "Two ways to measure inflation", note: `Change from a year earlier.${gapNote(lines)}`, unit: "percent", lines };
     }
+    case "gas":
+      return { title: "A gallon of regular gas", note: "US average, every week.", unit: "dollars", weekly: true, lines: one("Gas", "dollars", recent(d.gas, 2)) };
     case "spending": {
       const y = sharedYear(d.spending, d.cpi);
       return { title: y.real < 0 ? "Prices are growing faster than spending" : "Spending is growing faster than prices", ...versusPrices("Spending", d.spending, d.cpi) };
     }
-    case "jobs":
-      return {
-        title: "Unemployment rate",
-        note: "People out of work and looking, as a share of everyone working or looking.",
-        unit: "percent",
-        lines: one("Unemployment", "percent", d.unemployment, recent(withGaps(d.unemployment), 4)),
-      };
-    case "gas":
-      return { title: "A gallon of regular gas", note: "US average, every week.", unit: "dollars", lines: one("Gas", "dollars", d.gas, recent(d.gas, 2)) };
-    case "homes":
-      return { title: "The middle price of a new house", note: "Newly built houses only, every quarter.", unit: "wholeDollars", lines: one("New houses", "wholeDollars", d.homes, recent(d.homes, 8)) };
+    case "rates":
+      return { title: "The Fed’s rate", note: "Top of the range, at the end of each month.", unit: "rate", lines: one("The Fed’s rate", "rate", recent(monthEnds(d.rateHigh), 6)) };
+    case "growth":
+      return { title: "Growth each quarter", note: "Yearly pace, after taking out higher prices. Each number gets revised.", unit: "percent", bars: true, quarterly: true, lines: one("Growth", "percent", d.gdp.slice(-12)) };
   }
 }
 

@@ -1,62 +1,67 @@
 import Link from "next/link";
-import { CheckBox } from "@/components/check-box";
-import { VerdictPill } from "@/components/story-view";
+import { schedule } from "@/lib/calendar";
+import { longDay, shortMonth } from "@/lib/format";
 import { getData } from "@/lib/fred";
 import { getSignals } from "@/lib/signals";
-import { getStories, VERDICTS } from "@/lib/stories";
 
 export const revalidate = 3600;
 
 export default async function Home() {
   const data = await getData();
-  const [top, ...rest] = getStories(data);
+  const signals = Object.fromEntries(getSignals(data).map((s) => [s.id, s]));
+  const { out, next, big } = schedule(data);
   return (
-    <main className="home">
-      <p className="brand">Signal &amp; Stories</p>
-      <Link href={`/stories/${top.id}`} className="hero">
-        <h1>{top.headline}</h1>
-        <span className="hero-foot">
-          <span>
-            <strong>{VERDICTS[top.verdict]}</strong>
-            {top.short}
+    <main>
+      <header className="wide intro">
+        <p className="brand">Signal &amp; Stories</p>
+        <h1>What came out this week, and what’s next</h1>
+      </header>
+      {big && (
+        <Link href={`/signals/${big.id}`} className="hero">
+          <span className="wide">
+            <span className="lime">{big.status === "late" ? "Running late" : `Next big one: ${longDay(big.date)}`}</span>
+            <strong>{big.id === "growth" || big.id === "prices" ? signals[big.id].name : signals[big.id].title.replace("the", "The")}</strong>
+            <span className="hook">{signals[big.id].hook}</span>
+            <span className="button">Get ready in 2 minutes</span>
           </span>
-          <span className="button yellow">See why</span>
-        </span>
-      </Link>
-      <CheckBox />
-      <section className="signals">
-        <h2>Learn the signals</h2>
-        <ul className="tiles">
-          {getSignals(data).map((s) => (
-            <li key={s.id}>
-              <Link href={`/signals/${s.id}`} className={`tile ${s.color}`}>
-                <span className="tile-name">{s.name}</span>
-                <span>
-                  <span className="tile-value">{s.tileValue ?? s.value}</span>
-                  <span className="tile-note">{s.tile}</span>
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section className="stories">
-        <h2>Headlines you’ll hear</h2>
-        <p className="soft">Each one is checked against the latest numbers.</p>
-        <ul className="rows">
-          {rest.map((s) => (
-            <li key={s.id}>
-              <Link href={`/stories/${s.id}`} className="row">
-                <span className="row-top">
-                  <strong>{s.headline}</strong>
-                  <VerdictPill verdict={s.verdict} />
-                </span>
-                <span>{s.short}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
+        </Link>
+      )}
+      <div className="wide lists">
+        <section>
+          <h2>Just out</h2>
+          <ul>
+            {out.map(({ id }) => (
+              <li key={id}>
+                <Link href={`/signals/${id}`} className="out">
+                  <strong>{signals[id].name}</strong>
+                  <span className="value">{signals[id].value}</span>
+                  <span className="soft">{signals[id].when}</span>
+                  <span className="line">{signals[id].short}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section>
+          <h2>Coming up</h2>
+          <ul>
+            {next.map(({ id, date, status }) => (
+              <li key={id}>
+                <Link href={`/signals/${id}`} className="next">
+                  <time dateTime={date}>
+                    <span className="value">{Number(date.slice(8))}</span>
+                    <span className="soft">{shortMonth(date)}</span>
+                  </time>
+                  <span>
+                    <strong>{signals[id].name}</strong>
+                    <span className="line">{status === "ahead" ? signals[id].question : status === "due" ? "Due any time now." : "It was due this day, but it isn’t out yet."}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
     </main>
   );
 }

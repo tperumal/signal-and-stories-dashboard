@@ -1,7 +1,7 @@
 import type { Point } from "./series";
 
-const DAY = 86_400_000;
-const time = (date: string) => Date.parse(`${date}T00:00:00Z`);
+export const DAY = 86_400_000;
+export const time = (date: string) => Date.parse(`${date}T00:00:00Z`);
 
 export type Reading = { date: string; value: number | null };
 
@@ -46,6 +46,21 @@ export function recent<T extends { date: string }>(points: T[], years: number): 
   const start = time(points[points.length - 1].date) - years * 366 * DAY;
   return points.filter((p) => time(p.date) >= start);
 }
+
+// The month before `date`, for a monthly series. Nothing if that month was never published.
+export function monthBefore(points: Point[], date: string): Point | undefined {
+  const at = new Date(time(date));
+  at.setUTCMonth(at.getUTCMonth() - 1);
+  const target = at.toISOString().slice(0, 10);
+  return points.find((p) => p.date === target);
+}
+
+// How much a monthly series moved each month.
+export const monthlyMoves = (points: Point[]): Reading[] =>
+  withGaps(points).map((r) => {
+    const before = monthBefore(points, r.date);
+    return { date: r.date, value: r.value === null || !before ? null : r.value - before.value };
+  });
 
 // Every month of a monthly series, with null where nothing was published, so a chart
 // shows a gap instead of drawing a line across it.

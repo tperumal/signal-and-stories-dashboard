@@ -1,6 +1,6 @@
-import { chartFor, participationChart, type ChartSpec, type SignalId } from "./charts";
+import { chartFor, participationChart, payChart, type ChartSpec, type SignalId } from "./charts";
 import { isRecord, latest, pct, recent, sharedYear, yearBefore, yearlyChange } from "./facts";
-import { billions, dollars, month, percent, quarter, size, wholeDollars } from "./format";
+import { billions, dollars, month, percent, size } from "./format";
 import type { Data } from "./series";
 
 export type Verdict = "holds" | "but" | "no";
@@ -36,8 +36,8 @@ const pay = (d: Data): Take => {
     missing: `Prices. Over the year to ${month(y.date)}, pay rose ${size(y.a)} and prices rose ${size(y.b)}.`,
     trick: "Pay almost never falls, so it sets a “record” most months. The word tells you very little.",
     ask: { when: "record high", what: "Ask whether it’s adjusted for inflation." },
-    signal: "pay",
-    chart: chartFor("pay", d),
+    signal: "jobs",
+    chart: payChart(d),
   };
 };
 
@@ -103,24 +103,6 @@ const inflation = (d: Data): Take => {
   };
 };
 
-const homes = (d: Data): Take => {
-  const now = latest(d.homes);
-  const then = yearBefore(d.homes, now.date) ?? now;
-  const change = pct(now.value, then.value);
-  return {
-    headline: "Home prices are falling",
-    verdict: change < 0 ? "but" : "no",
-    short: change < 0 ? "This number only covers new houses." : "The usual number went up over the year.",
-    lead: `The middle price of a new house was ${wholeDollars(now.value)} in ${quarter(now.date)}, ${change < 0 ? "down" : "up"} ${size(change)} in a year.`,
-    isTrue: `The median went from ${wholeDollars(then.value)} to ${wholeDollars(now.value)} over the year.`,
-    missing: "Most homes. This figure counts newly built houses, and most homes that sell aren’t new.",
-    trick: "A median moves when the mix changes. If builders sell more small houses, it drops even if no single house got cheaper.",
-    ask: { when: "home prices fell", what: "Ask which homes: new or existing, and where." },
-    signal: "homes",
-    chart: chartFor("homes", d),
-  };
-};
-
 const spending = (d: Data): Take => {
   const y = sharedYear(d.spending, d.cpi);
   const now = latest(d.spending);
@@ -139,6 +121,6 @@ const spending = (d: Data): Take => {
   };
 };
 
-const BUILD = { "record-pay": pay, "gas-tumbling": gas, "unemployment-falling": jobs, "inflation-down": inflation, "home-prices-falling": homes, "record-spending": spending };
+const BUILD = { "record-pay": pay, "gas-tumbling": gas, "unemployment-falling": jobs, "inflation-down": inflation, "record-spending": spending };
 export const STORY_IDS = Object.keys(BUILD) as (keyof typeof BUILD)[];
 export const getStories = (d: Data): Story[] => STORY_IDS.map((id) => ({ id, ...BUILD[id](d) }));
