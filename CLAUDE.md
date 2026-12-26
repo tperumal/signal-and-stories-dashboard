@@ -1,84 +1,17 @@
-# CLAUDE.md
+# Signal & Stories
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Todd's app for following economic reports as they come out, learning to read them, and spotting news stories that leave things out. The README covers setup.
 
-## Project Overview
+- **The rhythm is the app:** the home page is what came out this week and what's next. Everything else is a guide to one report, or a headline tested against it.
+- **A report is out when its number is in the data**, not when the calendar says so (`lib/calendar.ts`). Reports do slip, and the app should say so.
+- **Verdicts:** "Holds up", "True, but", "Doesn't hold up". Judge the claim, never the outlet or a party.
+- **Numbers are never typed into copy.** They come from `lib/facts.ts`, so every sentence has to stay true when the data changes. Add a test for each verdict a story can reach.
+- **The AI never supplies a number.** `lib/check.ts` gives it a fact sheet and rejects any answer with a number that isn't there. Keep that check.
+- **Compare like with like.** Compare the same month a year apart, and pay with prices over the same twelve months. October 2025 has no CPI: show the gap.
+- **Data rights:** no FRED series whose notes say "Copyright". Keep the FRED notice in the footer.
+- **Checking a story is invite only** (`lib/access.ts`). If the settings are missing, nobody gets in. Reading is open to everyone.
+- **The look:** white with dark green and lime blocks, Bricolage Grotesque, big dates and numbers, thin rules instead of cards. One stylesheet at `app/globals.css`, no CSS framework. Todd turned down a color tile version.
+- Plain, short sentences for someone who never studied economics.
+- Before a pull request: `npm test`, `npm run lint`, `npm run build`.
 
-Signal & Stories Dashboard — a multi-view economic data dashboard built with Next.js. Five views: Housing, Labor, Inflation, GDP & Growth, and Consumer. Each view shows 6 FRED indicators with sparkline charts and an AI-generated summary. Firebase Auth protects all routes.
-
-## Development Commands
-
-```bash
-npm run dev       # Local dev server (http://localhost:3000)
-npm run build     # Production build
-npm start         # Start production server
-npm run lint      # Lint with Next.js ESLint
-```
-
-## Architecture
-
-**Framework:** Next.js 15 App Router with TypeScript and Tailwind v4.
-
-**Authentication:** Firebase Auth (Email/Password). Client SDK handles login/signup/reset. Middleware checks `auth-token` cookie for route protection. API routes verify Bearer tokens via Firebase Admin SDK.
-
-**Frontend structure:**
-- `app/layout.tsx` — Root layout, wraps everything in `AuthProvider`
-- `app/(dashboard)/layout.tsx` — Dashboard shell with nav bar
-- `app/(dashboard)/housing/page.tsx` — Housing indicators view
-- `app/(dashboard)/labor/page.tsx` — Labor indicators view
-- `app/(dashboard)/inflation/page.tsx` — Inflation indicators view
-- `app/(dashboard)/gdp/page.tsx` — GDP & Growth indicators view
-- `app/(dashboard)/consumer/page.tsx` — Consumer indicators view
-- `app/(auth)/` — Login, signup, reset-password pages
-
-**API routes** (all require Bearer token):
-- `app/api/fred/route.ts` — Proxy to FRED API. Params: `series_id`, `observation_start`, `units`. Cache: 1h.
-- `app/api/summary/route.ts` — Housing AI summary (FRED + NewsAPI + Claude). Cache: 30m.
-- `app/api/labor-summary/route.ts` — Labor AI summary (FRED + NewsAPI + Claude). Cache: 30m.
-- `app/api/inflation-summary/route.ts` — Inflation AI summary (FRED + NewsAPI + Claude). Cache: 30m.
-- `app/api/gdp-summary/route.ts` — GDP AI summary (FRED + NewsAPI + Claude). Cache: 30m.
-- `app/api/consumer-summary/route.ts` — Consumer AI summary (FRED + NewsAPI + Claude). Cache: 30m.
-
-**Shared libraries:**
-- `lib/indicators.ts` — All indicator definitions (housing, labor, inflation, GDP, consumer)
-- `lib/formatters.ts` — `formatValue`, `calculateTrend`, `getTrendArrow`
-- `lib/fred-client.ts` — FRED fetch logic shared across summary routes (supports `units` param for YoY % change)
-- `lib/claude-client.ts` — Claude API call utility
-- `lib/firebase.ts` — Client SDK (lazy init)
-- `lib/firebase-admin.ts` — Admin SDK (lazy init)
-- `lib/auth-context.tsx` — `AuthProvider` + `useAuth` hook
-- `lib/verify-auth.ts` — Server-side token verification
-- `lib/use-auth-fetch.ts` — Client-side fetch wrapper that adds Bearer token
-
-**Key patterns:**
-- Each indicator card fetches independently with its own loading/error state
-- Indicators with `apiUnits: "pc1"` request year-over-year percent change from FRED
-- Dark/light mode via CSS custom properties + `prefers-color-scheme`
-- Chart.js sparklines on canvas refs via `useEffect`
-
-## Indicators by View (FRED Series IDs)
-
-**Housing:** MSPUS, EXHOSLUSM495S, MORTGAGE30US, MSACSR, HSN1F, HOUST
-
-**Labor:** UNRATE, PAYEMS, ICSA, JTSJOL, CES0500000003, CIVPART
-
-**Inflation:** CPIAUCSL (pc1), PCEPILFE (pc1), PPIFIS (pc1), T10YIE, GASREGW, CPIUFDSL (pc1)
-
-**GDP & Growth:** A191RL1Q225SBEA, INDPRO (pc1), DGORDER, NAPM, PERMIT, T10Y2Y
-
-**Consumer:** RSAFS, UMCSENT, DPCERAM1M225NBEA, REVOLSL, PSAVERT, TOTALSA
-
-## Environment Variables
-
-Set via Vercel dashboard (Settings > Environment Variables) and `.env.local` for dev:
-
-**API keys:**
-- `FRED_API_KEY` — from https://fred.stlouisfed.org/docs/api/
-- `NEWS_API_KEY` — from https://newsapi.org/
-- `ANTHROPIC_API_KEY` — for Claude API (model: `claude-3-haiku-20240307`)
-
-**Firebase client (public):**
-- `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, `NEXT_PUBLIC_FIREBASE_PROJECT_ID`, `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`, `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`, `NEXT_PUBLIC_FIREBASE_APP_ID`
-
-**Firebase admin (server-only):**
-- `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`
+The README lists files left over from the first version. Don't build on them.

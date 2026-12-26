@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ResetPasswordForm } from "@/components/auth/reset-password-form";
 
 export const metadata: Metadata = {
-  title: "Reset password — Signal & Stories",
+  title: "Reset password",
 };
 
 export default function ResetPasswordPage() {
